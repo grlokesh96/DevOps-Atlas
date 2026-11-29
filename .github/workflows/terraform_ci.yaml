@@ -1,0 +1,164 @@
+name: Enterprise Terraform DevSecOps CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+      - '.github/workflows/terraform_ci.yaml'
+      - '.github/workflows/terraform-ci.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+      - '.github/workflows/terraform_ci.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+  TF_VERSION: '1.10.5'
+
+jobs:
+  format:
+    name: Terraform Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: terraform fmt -check -recursive -diff infrastructure/terraform
+
+  validate:
+    name: Terraform Validate (${{ matrix.environment }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        environment: [dev, staging, prod]
+    defaults:
+      run:
+        working-directory: infrastructure/terraform/environments/${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate -no-color
+
+  lint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.55.1
+      - run: tflint --recursive --chdir=infrastructure/terraform --minimum-failure-severity=warning
+
+  secrets:
+    name: Gitleaks History Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
+            ghcr.io/gitleaks/gitleaks:v8.24.3 git --redact=100 --exit-code 1 .
+
+  checkov:
+    name: Checkov IaC Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Scan Terraform
+        run: |
+          mkdir -p reports
+          docker run --rm -v "$GITHUB_WORKSPACE/infrastructure/terraform:/src:ro" \
+            bridgecrew/checkov:3.2.400 -d /src --framework terraform \
+            --output json --quiet > reports/checkov.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: terraform-checkov
+          path: reports/checkov.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  trivy:
+    name: Trivy IaC Misconfiguration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infrastructure/terraform
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          format: json
+          output: trivy-iac.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: terraform-trivy
+          path: trivy-iac.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  shell:
+    name: Bootstrap Script Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Shell syntax and ShellCheck
+        run: |
+          find infrastructure/terraform -type f -name '*.sh' -print0 |
+            while IFS= read -r -d '' script; do
+              bash -n "$script"
+              shellcheck "$script"
+            done
+
+  gate:
+    name: Terraform Security Gate
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [format, validate, lint, secrets, checkov, trivy, shell]
+    steps:
+      - name: Enforce all required results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS" >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS" >/dev/null
