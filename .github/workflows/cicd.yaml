@@ -75,7 +75,7 @@ jobs:
             semgrep/semgrep:1.102.0 semgrep scan --config p/javascript \
             --config p/typescript --error --metrics off --json \
             --output semgrep.json .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: semgrep-report
@@ -134,7 +134,7 @@ jobs:
         run: |
           docker save "$CANDIDATE_IMAGE" -o candidate.tar
           sha256sum candidate.tar > candidate.tar.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: validated-image
           path: |
@@ -176,7 +176,7 @@ jobs:
           output: trivy.json
       - name: Upload Trivy report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-report
           path: trivy.json
@@ -197,7 +197,7 @@ jobs:
         uses: anchore/sbom-action/download-syft@v0
       - name: Generate SBOM
         run: syft "${{ env.CANDIDATE_IMAGE }}" -o cyclonedx-json=sbom.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-report
           path: sbom.cdx.json
@@ -234,7 +234,7 @@ jobs:
             -m 2 -I -r zap.html -J zap.json
       - name: Upload ZAP reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-report
           path: zap-reports/
