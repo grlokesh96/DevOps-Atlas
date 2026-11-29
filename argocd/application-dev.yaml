@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: devops-atlas-dev
+  namespace: argocd
+spec:
+  project: devops-atlas
+  source:
+    repoURL: https://github.com/grlokesh96/DevOps-Atlas.git
+    targetRevision: main
+    path: helm/devops-atlas
+    helm:
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: devops-atlas-dev
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
+# Manual sync; pre-create namespace and set approved image digest before applying.
