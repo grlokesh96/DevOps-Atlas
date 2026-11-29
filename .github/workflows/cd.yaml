@@ -1,0 +1,34 @@
+name: Deployment validation
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, staging, prod]
+        required: true
+      image_digest:
+        description: Approved published image digest (sha256:...)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+      - name: Validate deployment chart
+        env:
+          TARGET: ${{ inputs.environment }}
+          DIGEST: ${{ inputs.image_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          helm lint helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string "image.digest=$DIGEST"
+          helm template devops-atlas helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string "image.digest=$DIGEST" > rendered.yaml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deployment-manifests
+          path: rendered.yaml
+# Deployment remains manual via Argo CD; no cluster credentials or automatic apply.
