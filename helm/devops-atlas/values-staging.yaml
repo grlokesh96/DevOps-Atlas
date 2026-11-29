@@ -1,0 +1,6 @@
+# Keep single replica until shared content storage is implemented.
+replicaCount: 1
+autoscaling:
+  enabled: false
+pdb:
+  enabled: false
