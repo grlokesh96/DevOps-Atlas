@@ -1,6 +1,13 @@
 variable "name" { type = string }
 variable "oidc_provider_arn" { type = string }
 variable "repository_arn" { type = string }
+variable "github_environment" {
+  type = string
+  validation {
+    condition = contains(["dev", "staging", "prod"], var.github_environment)
+    error_message = "Use a configured GitHub deployment environment."
+  }
+}
 data "aws_iam_policy_document" "trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -16,12 +23,13 @@ data "aws_iam_policy_document" "trust" {
     condition {
       test = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values = ["repo:grlokesh96/DevOps-Atlas:ref:refs/heads/main"]
+      values = ["repo:grlokesh96/DevOps-Atlas:environment:${var.github_environment}"]
     }
   }
 }
 resource "aws_iam_role" "publisher" {
   name = var.name
+  max_session_duration = 3600
   assume_role_policy = data.aws_iam_policy_document.trust.json
 }
 resource "aws_iam_role_policy" "publish" {
