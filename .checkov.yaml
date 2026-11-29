@@ -1,0 +1,11 @@
+# Checkov defaults to scanning infrastructure definitions.
+# This Next.js repository currently has no Terraform or Kubernetes manifests
+# to enforce. Future IaC additions should use explicit paths and policy gates.
+quiet: true
+compact: true
+framework:
+  - terraform
+  - dockerfile
+  - github_actions
+skip-check: []
+soft-fail: false
