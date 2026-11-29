@@ -1,4 +1,3 @@
-variable "name" { type = string }
 resource "aws_ecr_repository" "app" {
   force_delete = false
   name = var.name
@@ -10,5 +9,3 @@ resource "aws_ecr_repository" "app" {
     encryption_type = "AES256"
   }
 }
-output "repository_url" { value = aws_ecr_repository.app.repository_url }
-output "repository_arn" { value = aws_ecr_repository.app.arn }
