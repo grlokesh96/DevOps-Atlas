@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: devops-atlas
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/grlokesh96/DevOps-Atlas.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: devops-atlas-dev
+    - server: https://kubernetes.default.svc
+      namespace: devops-atlas-staging
+    - server: https://kubernetes.default.svc
+      namespace: devops-atlas-prod
+  clusterResourceWhitelist: []
