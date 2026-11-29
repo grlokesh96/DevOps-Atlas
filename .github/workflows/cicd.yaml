@@ -60,8 +60,18 @@ jobs:
           persist-credentials: false
       - name: Scan Git history
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo \
-            ghcr.io/gitleaks/gitleaks:v8.24.3 git --redact --exit-code 1 .
+          set -euo pipefail
+          report_dir=$(mktemp -d)
+          trap 'rm -rf "$report_dir"' EXIT
+          scan_status=0
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -v "$report_dir:/reports" -w /repo \
+            ghcr.io/gitleaks/gitleaks:v8.24.3 git --redact=100 --exit-code 1 \
+            --report-format json --report-path /reports/gitleaks.json . || scan_status=$?
+          if [ -s "$report_dir/gitleaks.json" ]; then
+            jq -c '.[] | {RuleID, File, StartLine, Commit}' "$report_dir/gitleaks.json"
+          fi
+          exit "$scan_status"
 
   sast:
     name: Semgrep
