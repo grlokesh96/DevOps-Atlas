@@ -1,0 +1,13 @@
+title = "DevOps-Atlas Gitleaks settings"
+
+# Extend the upstream ruleset rather than replacing detection rules.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude bundled vendor assets and generated dependency locks from custom false-positive triage"
+paths = [
+  '''^assets/js/lib/.*\.min\.(js|css)$'''
+]
+
+# Do not add unreviewed allowlist regexes or secrets to this file.
