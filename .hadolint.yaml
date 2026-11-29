@@ -1,0 +1,6 @@
+# Dockerfile lint policy. Keep high-severity checks enabled.
+failure-threshold: warning
+ignored: []
+trustedRegistries:
+  - docker.io
+  - ghcr.io
