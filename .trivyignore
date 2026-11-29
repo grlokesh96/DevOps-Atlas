@@ -1,0 +1,5 @@
+# No vulnerability exceptions are currently approved.
+# Add only a verified CVE or vulnerability ID with an associated
+# justification, owner, issue reference, and expiration date.
+# Prefer a maintained Trivy ignore YAML for time-bound exceptions
+# if supported by the scanner version in the CI workflow.
