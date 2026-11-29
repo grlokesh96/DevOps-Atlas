@@ -1,0 +1,20 @@
+rules:
+  - id: devops-atlas-no-eval
+    message: Avoid dynamic eval on untrusted input in the Next.js application.
+    severity: ERROR
+    languages: [javascript, typescript]
+    patterns:
+      - pattern: eval(...)
+    metadata:
+      category: security
+      cwe: "CWE-95"
+  - id: devops-atlas-no-child-process-shell
+    message: Review process execution with shell enabled; avoid passing untrusted user input.
+    severity: WARNING
+    languages: [javascript, typescript]
+    patterns:
+      - pattern: |
+          $CP.exec($CMD, ...)
+    metadata:
+      category: security
+      cwe: "CWE-78"
