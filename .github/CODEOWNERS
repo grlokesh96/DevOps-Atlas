@@ -1,0 +1,9 @@
+# GitHub reviews: maintainers own all project files.
+* @grlokesh96
+
+# Production and security-sensitive changes
+/.github/ @grlokesh96
+/Dockerfile @grlokesh96
+/src/app/api/ @grlokesh96
+/SECURITY.md @grlokesh96
+/.gitleaks.toml @grlokesh96
