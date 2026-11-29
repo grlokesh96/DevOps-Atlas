@@ -1,13 +1,3 @@
-variable "name" { type = string }
-variable "oidc_provider_arn" { type = string }
-variable "repository_arn" { type = string }
-variable "github_environment" {
-  type = string
-  validation {
-    condition = contains(["dev", "staging", "prod"], var.github_environment)
-    error_message = "Use a configured GitHub deployment environment."
-  }
-}
 data "aws_iam_policy_document" "trust" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -27,11 +17,13 @@ data "aws_iam_policy_document" "trust" {
     }
   }
 }
+
 resource "aws_iam_role" "publisher" {
   name = var.name
   max_session_duration = 3600
   assume_role_policy = data.aws_iam_policy_document.trust.json
 }
+
 resource "aws_iam_role_policy" "publish" {
   role = aws_iam_role.publisher.id
   policy = jsonencode({
@@ -42,4 +34,3 @@ resource "aws_iam_role_policy" "publish" {
     ]
   })
 }
-output "role_arn" { value = aws_iam_role.publisher.arn }

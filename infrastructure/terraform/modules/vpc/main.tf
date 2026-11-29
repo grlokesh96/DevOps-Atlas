@@ -1,12 +1,3 @@
-variable "name" { type = string }
-variable "cidr" { type = string }
-variable "azs" { type = list(string) }
-variable "private_subnets" { type = list(string) }
-variable "public_subnets" { type = list(string) }
-variable "high_availability" {
-  type    = bool
-  default = false
-}
 module "vpc" {
   source = "terraform-aws-modules/vpc/aws"
   version = "~> 5.0"
@@ -27,5 +18,3 @@ module "vpc" {
   private_subnet_tags = { "kubernetes.io/role/internal-elb" = "1" }
   enable_dns_hostnames = true
 }
-output "vpc_id" { value = module.vpc.vpc_id }
-output "private_subnets" { value = module.vpc.private_subnets }
