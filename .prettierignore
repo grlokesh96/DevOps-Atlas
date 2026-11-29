@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+.vercel/
+package-lock.json
+content/uploads/
+assets/js/lib/*.min.js
+assets/js/lib/*.min.css
+*.log
