@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: devops-atlas
+  namespace: monitoring
+spec:
+  groups:
+    - name: devops-atlas
+      rules:
+        - alert: AtlasDeploymentUnavailable
+          expr: kube_deployment_spec_replicas{namespace=~"devops-atlas-.*"} > kube_deployment_status_replicas_available{namespace=~"devops-atlas-.*"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DevOps Atlas deployment has unavailable replicas"
+        - alert: AtlasContainerRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"devops-atlas-.*"}[15m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DevOps Atlas container restarting repeatedly"
