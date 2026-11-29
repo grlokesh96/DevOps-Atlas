@@ -1,5 +1,6 @@
 variable "name" { type = string }
 resource "aws_ecr_repository" "app" {
+  force_delete = false
   name = var.name
   image_tag_mutability = "IMMUTABLE"
   image_scanning_configuration {

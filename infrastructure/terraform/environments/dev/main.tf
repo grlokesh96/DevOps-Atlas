@@ -6,13 +6,19 @@ terraform {
       version = "~> 5.0"
     }
   }
-  backend "s3" {}
+  backend "s3" {
+    encrypt = true
+    use_lockfile = true
+  }
 }
+variable "admin_role_arn" { type = string }
+variable "account_id" { type = string }
 variable "region" { type = string }
 variable "cluster_version" { type = string }
 variable "oidc_provider_arn" { type = string }
 provider "aws" {
   region = var.region
+  allowed_account_ids = [var.account_id]
   default_tags {
     tags = { Project = "DevOps-Atlas", Environment = "dev" }
   }
@@ -20,6 +26,7 @@ provider "aws" {
 data "aws_availability_zones" "available" { state = "available" }
 module "vpc" {
   source = "../../modules/vpc"
+  high_availability = false
   name = "atlas-dev"
   cidr = "10.20.0.0/16"
   azs = slice(data.aws_availability_zones.available.names, 0, 2)
@@ -28,6 +35,9 @@ module "vpc" {
 }
 module "eks" {
   source = "../../modules/eks"
+  admin_role_arn = var.admin_role_arn
+  node_min = 1
+  node_max = 3
   name = "atlas-dev"
   vpc_id = module.vpc.vpc_id
   subnet_ids = module.vpc.private_subnets
@@ -39,6 +49,7 @@ module "ecr" {
 }
 module "iam" {
   source = "../../modules/iam"
+  github_environment = "dev"
   name = "atlas-dev-publisher"
   oidc_provider_arn = var.oidc_provider_arn
   repository_arn = module.ecr.repository_arn
