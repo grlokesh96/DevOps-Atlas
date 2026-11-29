@@ -1,0 +1,3 @@
+# Verified false positive: public Sonar project identifier, not an authentication token.
+# Scope: exact historical finding only; all other findings remain blocking.
+86357e8274765dc842197ff3bfdafba23df3699c:sonar-project.properties:generic-api-key:2
