@@ -1,0 +1,41 @@
+name: Artifact Promotion
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, staging, prod]
+        required: true
+      digest:
+        description: Approved sha256 image digest
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  promotion:
+    if: github.ref == 'refs/heads/main'
+    environment: ${{ inputs.environment }}-promotion
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - name: Verify and render candidate
+        env:
+          DIGEST: ${{ inputs.digest }}
+          TARGET: ${{ inputs.environment }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          docker buildx imagetools inspect "docker.io/grlokesh96/devops-atlas@$DIGEST" >/dev/null
+          helm lint helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest="$DIGEST"
+          helm template devops-atlas helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest="$DIGEST" > promotion.yaml
+          printf 'Approved candidate: %s\nUpdate environment values via reviewed GitOps PR.\n' "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: promotion-manifest
+          path: promotion.yaml
