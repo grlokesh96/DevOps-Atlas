@@ -1,0 +1,35 @@
+name: Helm CI
+on:
+  pull_request:
+    paths: ['helm/**', 'argocd/**', '.github/workflows/helm_ci.yaml']
+  push:
+    branches: [main]
+    paths: ['helm/**', 'argocd/**', '.github/workflows/helm_ci.yaml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        environment: [dev, staging, prod]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+      - name: Lint and render
+        env:
+          TARGET: ${{ matrix.environment }}
+        run: |
+          helm lint --strict helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest=sha256:$(printf '%064d' 0)
+          helm template devops-atlas helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest=sha256:$(printf '%064d' 0) > rendered.yaml
+          test -s rendered.yaml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: helm-${{ matrix.environment }}
+          path: rendered.yaml
