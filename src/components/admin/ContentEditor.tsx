@@ -31,6 +31,18 @@ import type { ContentType } from "@/lib/types";
 const CREATE_TYPES: ContentType[] = ["article", "blog", "note", "post", "troubleshooting"];
 const DIFFICULTIES = ["", "Beginner", "Intermediate", "Advanced"];
 
+const TOOLBAR = [
+  { icon: Heading2, title: "Heading", before: "## ", after: "", placeholder: "Heading" },
+  { icon: Bold, title: "Bold", before: "**", after: "**", placeholder: "bold" },
+  { icon: Italic, title: "Italic", before: "*", after: "*", placeholder: "italic" },
+  { icon: Link2, title: "Link", before: "[", after: "](https://)", placeholder: "link text" },
+  { icon: Code, title: "Inline code", before: "`", after: "`", placeholder: "code" },
+  { icon: List, title: "List", before: "- ", after: "", placeholder: "item" },
+  { icon: Quote, title: "Quote", before: "> ", after: "", placeholder: "quote" },
+  { icon: Table2, title: "Table", before: "| Column | Value |\n| --- | --- |\n| ", after: " |  |\n", placeholder: "row" },
+  { icon: Code, title: "Code block", before: "```bash\n", after: "\n```", placeholder: "command" },
+];
+
 export interface EditorInitial {
   type: ContentType;
   title: string;
@@ -186,30 +198,6 @@ export default function ContentEditor({
     "mt-1.5 w-full rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:border-cyan-600 focus:outline-none";
   const card = "rounded-xl border border-slate-800 bg-slate-900/40";
 
-  const toolbar: { icon: typeof Bold; title: string; run: () => void }[] = [
-    { icon: Heading2, title: "Heading", run: () => insertBlock("## ", "", "Heading") },
-    { icon: Bold, title: "Bold", run: () => insertBlock("**", "**", "bold") },
-    { icon: Italic, title: "Italic", run: () => insertBlock("*", "*", "italic") },
-    { icon: Link2, title: "Link", run: () => insertBlock("[", "](https://)", "link text") },
-    { icon: Code, title: "Inline code", run: () => insertBlock("`", "`", "code") },
-    { icon: List, title: "List", run: () => insertBlock("- ", "", "item") },
-    { icon: Quote, title: "Quote", run: () => insertBlock("> ", "", "quote") },
-    {
-      icon: Table2,
-      title: "Table",
-      run: () =>
-        insertBlock(
-          "| Column | Value |\n| --- | --- |\n| ",
-          " |  |\n",
-          "row",
-        ),
-    },
-    {
-      icon: Code,
-      title: "Code block",
-      run: () => insertBlock("```bash\n", "\n```", "command"),
-    },
-  ];
 
   return (
     <div className="space-y-5">
@@ -480,7 +468,7 @@ export default function ContentEditor({
             <span className="mr-2 hidden text-xs font-semibold uppercase tracking-wider text-slate-500 sm:inline">
               Markdown
             </span>
-            {toolbar.map((btn, i) => {
+            {TOOLBAR.map((btn, i) => {
               const Icon = btn.icon;
               return (
                 <button
@@ -488,7 +476,7 @@ export default function ContentEditor({
                   type="button"
                   title={btn.title}
                   aria-label={btn.title}
-                  onClick={btn.run}
+                  onClick={() => insertBlock(btn.before, btn.after, btn.placeholder)}
                   className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-cyan-300"
                 >
                   <Icon size={15} aria-hidden="true" />
