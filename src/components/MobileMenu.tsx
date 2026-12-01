@@ -8,10 +8,12 @@ import NavLinks from "./NavLinks";
 import SearchBar from "./SearchBar";
 
 export default function MobileMenu() {
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  return <MobileMenuContent key={pathname} />;
+}
 
-  useEffect(() => setOpen(false), [pathname]);
+function MobileMenuContent() {
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
