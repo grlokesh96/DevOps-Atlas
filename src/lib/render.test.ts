@@ -52,3 +52,13 @@ describe("renderMarkdown", () => {
     expect(html).toContain("&lt;script&gt;");
   });
 });
+
+describe("Markdown security", () => {
+  it("renders raw HTML as text", () => {
+    expect(renderMarkdown('<img src=x onerror="alert(1)">').html).not.toContain("<img");
+  });
+  it("blocks active URL schemes and preserves HTTPS links", () => {
+    expect(renderMarkdown("[bad](javascript:alert%281%29)").html).not.toContain("href=");
+    expect(renderMarkdown("[good](https://example.com)").html).toContain('href="https://example.com"');
+  });
+});
