@@ -12,12 +12,33 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+// Only allow relative URLs and explicitly supported web/mail schemes.
+export function safeMarkdownUrl(value: string): boolean {
+  if (/[\u0000-\u0020\u007f\\]/.test(value)) return false;
+  const scheme = /^[a-z][a-z0-9+.-]*:/i.exec(value);
+  return !scheme || /^(https?|mailto):$/i.test(scheme[0]);
+}
+
 export function renderMarkdown(markdown: string): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
   const marked = new Marked({
     gfm: true,
     breaks: false,
     renderer: {
+      html(token: Tokens.HTML | Tokens.Tag) {
+        return escapeHtml(token.text);
+      },
+      link(token: Tokens.Link) {
+        const inner = this.parser.parseInline(token.tokens);
+        if (!safeMarkdownUrl(token.href)) return inner;
+        const title = token.title ? ' title="' + escapeHtml(token.title) + '"' : "";
+        return '<a href="' + escapeHtml(token.href) + '"' + title + '>' + inner + '</a>';
+      },
+      image(token: Tokens.Image) {
+        if (!safeMarkdownUrl(token.href)) return escapeHtml(token.text);
+        const title = token.title ? ' title="' + escapeHtml(token.title) + '"' : "";
+        return '<img src="' + escapeHtml(token.href) + '" alt="' + escapeHtml(token.text) + '"' + title + '>';
+      },
       heading(token: Tokens.Heading) {
         const id = slugify(token.text);
         headings.push({ id, text: token.text, level: token.depth });

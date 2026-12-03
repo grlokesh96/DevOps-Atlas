@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { AlertTriangle } from "lucide-react";
 import AdminNav from "@/components/admin/AdminNav";
 
 export const dynamic = "force-dynamic";
@@ -22,13 +21,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </h1>
           </div>
           <span className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-300">
-            V1 · No authentication
+            Restricted admin
           </span>
         </div>
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-          <AlertTriangle size={13} aria-hidden="true" className="text-amber-400" />
-          Do not expose this interface on a public deployment without access control.
-        </p>
       </header>
 
       <AdminNav />
