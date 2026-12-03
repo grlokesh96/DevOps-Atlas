@@ -22,10 +22,17 @@ jobs:
         run: |
           set -euo pipefail
           docker build -t atlas-recovery:local .
-          kind load docker-image atlas-recovery:local
+          kind load docker-image atlas-recovery:local --name chart-testing
           helm upgrade --install atlas helm/devops-atlas --set image.repository=atlas-recovery --set image.tag=local --set image.pullPolicy=Never --set persistence.enabled=true --wait --timeout 5m
           kubectl exec deploy/atlas -- sh -ec 'mkdir -p /data/uploads; printf recovery > /data/uploads/recovery.txt; printf content > /data/recovery.md'
-          kubectl delete pod -l app=atlas --wait=true
+          old=$(kubectl get pod -l app=atlas -o jsonpath='{.items[0].metadata.name}')
+          kubectl delete pod "$old" --wait=true
+          for i in $(seq 1 60); do
+            new=$(kubectl get pod -l app=atlas -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+            if [[ -n "$new" && "$new" != "$old" ]]; then break; fi
+            sleep 2
+          done
+          test -n "$new" && test "$new" != "$old"
           kubectl rollout status deployment/atlas --timeout=5m
           kubectl wait --for=condition=Ready pod -l app=atlas --timeout=5m
           kubectl exec deploy/atlas -- sh -ec 'test "$(cat /data/uploads/recovery.txt)" = recovery; test "$(cat /data/recovery.md)" = content'
@@ -33,3 +40,10 @@ jobs:
           kubectl exec deploy/atlas -- rm /data/uploads/recovery.txt /data/recovery.md
           kubectl exec -i deploy/atlas -- tar -C /data -xf - < /tmp/atlas-backup.tar
           kubectl exec deploy/atlas -- sh -ec 'test "$(cat /data/uploads/recovery.txt)" = recovery; test "$(cat /data/recovery.md)" = content'
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl get pods,pvc,pv -o wide
+          kubectl describe pods
+          kubectl get events --sort-by=.lastTimestamp
