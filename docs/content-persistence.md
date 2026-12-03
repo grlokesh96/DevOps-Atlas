@@ -1,2 +1,5 @@
 # Persistent content
 Enable persistence.enabled in Helm with a suitable storage class. This is a single-replica, Recreate deployment; autoscaling is rejected. Back up the PVC before upgrades and test restoration. Existing ephemeral edits must be exported before enabling persistence. The initial image seeds an empty volume; later image content changes require explicit migration. Atomic file replacement and unique upload names reduce corruption and collisions in one Node process; multi-process transactional writes remain unsupported. Do not enable multiple writers.
+
+## Recovery verification
+Run the Storage Recovery workflow on a test branch. It creates a local kind cluster, installs the chart with a PVC, writes a test marker, deletes the application pod, and checks the replacement pod. It then copies the marker to a local backup and verifies restoration. This is not an AWS EBS snapshot or disaster recovery test. For production, quiesce writes, take a CSI volume snapshot or export the entire content directory, restore into a separate claim and verify content and uploads before switching traffic.
