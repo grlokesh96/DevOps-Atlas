@@ -91,17 +91,19 @@ export function slugExists(type: ContentType, slug: string): boolean {
 /* ---------------- uploads ---------------- */
 
 export function listUploads(): UploadMeta[] {
-  if (!fs.existsSync(MANIFEST_PATH)) return [];
-  try {
-    return JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8")) as UploadMeta[];
-  } catch {
-    return [];
+  const records = new Map<string, UploadMeta>();
+  if (fs.existsSync(MANIFEST_PATH)) {
+    const legacy = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8")) as UploadMeta[];
+    for (const record of legacy) records.set(record.name, record);
   }
-}
-
-function writeManifest(records: UploadMeta[]): void {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  atomicWrite(MANIFEST_PATH, JSON.stringify(records, null, 2));
+  const dir = path.join(UPLOAD_DIR, ".metadata");
+  if (fs.existsSync(dir)) {
+    for (const file of fs.readdirSync(dir).filter(f => f.endsWith(".json"))) {
+      const record = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as UploadMeta;
+      records.set(record.name, record);
+    }
+  }
+  return [...records.values()].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt) || a.name.localeCompare(b.name));
 }
 
 export function sanitizeFilename(name: string): string {
@@ -122,7 +124,7 @@ export function saveUploadedFile(originalName: string, bytes: Uint8Array, previe
   const name = sanitizeFilename(originalName);
   const isPdf = name.endsWith(".pdf");
   const prefixed = uniqueUploadName(name);
-  fs.writeFileSync(path.join(UPLOAD_DIR, prefixed), bytes);
+  atomicWrite(path.join(UPLOAD_DIR, prefixed), bytes);
   const meta: UploadMeta = {
     name: prefixed,
     originalName,
@@ -132,7 +134,9 @@ export function saveUploadedFile(originalName: string, bytes: Uint8Array, previe
     preview,
     uploadedAt: new Date().toISOString(),
   };
-  writeManifest([meta, ...listUploads().filter((m) => m.name !== prefixed)]);
+  const dir = path.join(UPLOAD_DIR, ".metadata");
+  fs.mkdirSync(dir, { recursive: true });
+  atomicWrite(path.join(dir, prefixed + ".json"), JSON.stringify(meta));
   return meta;
 }
 
