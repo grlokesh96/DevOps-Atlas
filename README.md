@@ -90,23 +90,9 @@ docker build --build-arg SITE_URL=https://atlas.example.com -t devops-atlas .
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    A[GitHub push or PR] --> B[Lint and unit tests]
-    A --> C[Gitleaks and Semgrep]
-    A --> D[npm audit]
-    B --> E[Docker build and validation]
-    C --> E
-    D --> E
-    E --> F[Trivy]
-    E --> G[Syft SBOM and OWASP ZAP]
-    F --> H[Docker Hub publish on main or release tag]
-    G --> H
-    H --> I[Manual Helm validation by image digest]
-    I --> J[Manual Argo CD sync]
-    J --> K[Kubernetes]
-    K --> L[Prometheus and Grafana]
-```
+![DevOps-Atlas repository-defined DevSecOps architecture](docs/architecture.svg)
+
+The diagram represents repository-defined CI/CD and deployment configuration, not a verified live AWS deployment. Docker Hub is the active publishing target; ECR is provisionable but not wired into CI. Argo CD synchronization and artifact promotion require manual action. Optional persistence and observability require explicit setup.
 
 ## Repository structure
 
