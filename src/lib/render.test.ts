@@ -62,3 +62,8 @@ describe("Markdown security", () => {
     expect(renderMarkdown("[good](https://example.com)").html).toContain('href="https://example.com"');
   });
 });
+
+it("uses unique anchors even when suffixes collide", () => {
+  const { headings } = renderMarkdown("# Setup\n# Setup\n# Setup-2\n# Setup\n# !!!");
+  expect(headings.map(h => h.id)).toEqual(["setup", "setup-2", "setup-2-2", "setup-3", "heading"]);
+});

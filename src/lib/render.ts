@@ -21,6 +21,7 @@ export function safeMarkdownUrl(value: string): boolean {
 
 export function renderMarkdown(markdown: string): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
+  const used = new Set<string>();
   const marked = new Marked({
     gfm: true,
     breaks: false,
@@ -40,7 +41,10 @@ export function renderMarkdown(markdown: string): { html: string; headings: Head
         return '<img src="' + escapeHtml(token.href) + '" alt="' + escapeHtml(token.text) + '"' + title + '>';
       },
       heading(token: Tokens.Heading) {
-        const id = slugify(token.text);
+        const base = slugify(token.text) || "heading";
+        let id = base;
+        for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+        used.add(id);
         headings.push({ id, text: token.text, level: token.depth });
         const inner = this.parser.parseInline(token.tokens);
         return `<h${token.depth} id="${id}">${inner}</h${token.depth}>\n`;
