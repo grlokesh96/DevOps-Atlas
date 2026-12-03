@@ -1,3 +1,4 @@
+import { validContent } from "@/lib/content-validation";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { slugify, CONTENT_TYPES, TYPE_META } from "@/lib/meta";
@@ -14,6 +15,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  if (!validContent(input)) return NextResponse.json({ error: "Invalid content fields" }, { status: 400 });
   if (!CONTENT_TYPES.includes(input.type)) {
     return NextResponse.json({ error: "Invalid content type" }, { status: 400 });
   }
@@ -33,6 +35,7 @@ export async function POST(request: Request) {
     );
   }
 
+  try {
   saveContent({
     ...input,
     title: input.title.trim(),
@@ -43,6 +46,7 @@ export async function POST(request: Request) {
     slug,
   });
 
+  } catch { return NextResponse.json({ error: "Unable to save content" }, { status: 500 }); }
   revalidatePath("/", "layout");
   return NextResponse.json({
     ok: true,
