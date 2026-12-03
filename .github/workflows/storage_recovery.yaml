@@ -1,0 +1,35 @@
+name: Storage Recovery
+on:
+  pull_request:
+    paths:
+      - 'helm/**'
+      - 'src/lib/store*'
+      - '.github/workflows/storage_recovery.yaml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: helm/kind-action@v1
+      - uses: azure/setup-helm@v5
+      - name: Verify PVC recovery
+        run: |
+          set -euo pipefail
+          docker build -t atlas-recovery:local .
+          kind load docker-image atlas-recovery:local
+          helm upgrade --install atlas helm/devops-atlas --set image.repository=atlas-recovery --set image.tag=local --set image.pullPolicy=Never --set persistence.enabled=true --wait --timeout 5m
+          kubectl exec deploy/atlas -- sh -ec 'mkdir -p /data/uploads; printf recovery > /data/uploads/recovery.txt; printf content > /data/recovery.md'
+          kubectl delete pod -l app=atlas --wait=true
+          kubectl rollout status deployment/atlas --timeout=5m
+          kubectl wait --for=condition=Ready pod -l app=atlas --timeout=5m
+          kubectl exec deploy/atlas -- sh -ec 'test "$(cat /data/uploads/recovery.txt)" = recovery; test "$(cat /data/recovery.md)" = content'
+          kubectl exec deploy/atlas -- tar -C /data -cf - . > /tmp/atlas-backup.tar
+          kubectl exec deploy/atlas -- rm /data/uploads/recovery.txt /data/recovery.md
+          kubectl exec -i deploy/atlas -- tar -C /data -xf - < /tmp/atlas-backup.tar
+          kubectl exec deploy/atlas -- sh -ec 'test "$(cat /data/uploads/recovery.txt)" = recovery; test "$(cat /data/recovery.md)" = content'
