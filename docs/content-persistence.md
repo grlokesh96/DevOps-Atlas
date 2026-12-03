@@ -1,0 +1,2 @@
+# Persistent content
+Enable persistence.enabled in Helm with a suitable storage class. This is a single-replica, Recreate deployment; autoscaling is rejected. Back up the PVC before upgrades and test restoration. Existing ephemeral edits must be exported before enabling persistence. The initial image seeds an empty volume; later image content changes require explicit migration. Atomic file replacement and unique upload names reduce corruption and collisions in one Node process; multi-process transactional writes remain unsupported. Do not enable multiple writers.

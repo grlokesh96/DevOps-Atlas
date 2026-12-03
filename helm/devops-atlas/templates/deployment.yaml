@@ -3,6 +3,13 @@ kind: Deployment
 metadata:
   name: {{ .Release.Name }}
 spec:
+  {{- if .Values.persistence.enabled }}
+  {{- if or .Values.autoscaling.enabled (ne (int .Values.replicaCount) 1) }}
+  {{- fail "Persistent content requires one replica and disabled autoscaling" }}
+  {{- end }}
+  strategy:
+    type: Recreate
+  {{- end }}
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
@@ -18,8 +25,28 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
+        {{- if .Values.persistence.enabled }}
+        fsGroup: 1001
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
+      {{- if .Values.persistence.enabled }}
+      volumes:
+        - name: content
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-content
+      initContainers:
+        - name: seed-content
+          image: {{ if .Values.image.digest }}{{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}{{ else }}{{ printf "%s:%s" .Values.image.repository (required "Set image.tag or image.digest" .Values.image.tag) | quote }}{{ end }}
+          command: ["sh", "-ec", "if [ ! -f /data/.initialized ]; then cp -R ./content/. /data/; touch /data/.initialized; fi"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: content
+              mountPath: /data
+      {{- end }}
       containers:
         - name: app
           image: {{ if .Values.image.digest }}{{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}{{ else }}{{ printf "%s:%s" .Values.image.repository (required "Set image.tag or image.digest" .Values.image.tag) | quote }}{{ end }}
@@ -27,6 +54,14 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.containerPort }}
+          {{- if .Values.persistence.enabled }}
+          env:
+            - name: CONTENT_DIR
+              value: /data
+          volumeMounts:
+            - name: content
+              mountPath: /data
+          {{- end }}
           envFrom:
             - configMapRef:
                 name: {{ .Release.Name }}
