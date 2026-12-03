@@ -34,3 +34,8 @@ networkPolicy:
   ingressNamespace: ingress-nginx
 serviceAccount:
   annotations: {}
+
+persistence:
+  enabled: false
+  size: 5Gi
+  storageClass: ""

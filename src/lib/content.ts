@@ -8,7 +8,7 @@ import { readingTime, renderMarkdown, toPlain } from "./render";
 
 export { CATEGORIES, CONTENT_TYPES, TYPE_META, slugify };
 
-export const CONTENT_DIR = path.join(process.cwd(), "content");
+export const CONTENT_DIR = process.env.CONTENT_DIR || path.join(process.cwd(), "content");
 
 function parseFile(filePath: string): ContentItem | null {
   const raw = fs.readFileSync(filePath, "utf8");

@@ -1,4 +1,5 @@
 import fs from "fs";
+import { randomUUID } from "node:crypto";
 import path from "path";
 import matter from "gray-matter";
 import { CONTENT_DIR, TYPE_META } from "./content";
@@ -6,6 +7,12 @@ import type { ContentFormInput, ContentType, UploadMeta } from "./types";
 
 export const UPLOAD_DIR = path.join(CONTENT_DIR, "uploads");
 const MANIFEST_PATH = path.join(UPLOAD_DIR, "manifest.json");
+
+function atomicWrite(file: string, data: string | Uint8Array) {
+  const temp = file + "." + randomUUID() + ".tmp";
+  try { fs.writeFileSync(temp, data, { flag: "wx" }); fs.renameSync(temp, file); }
+  finally { if (fs.existsSync(temp)) fs.unlinkSync(temp); }
+}
 
 export const DEFAULT_AUTHOR = "DevOps-Atlas";
 
@@ -34,7 +41,7 @@ export function saveContent(input: ContentFormInput & { slug: string }): string 
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const data = frontmatterFrom(input);
   const doc = matter.stringify(`${input.body.trim()}\n`, data);
-  fs.writeFileSync(filePath, doc, "utf8");
+  atomicWrite(filePath, doc);
   return filePath;
 }
 
@@ -69,7 +76,7 @@ export function updateContent(
   }
   const body = patch.body ?? content;
   const doc = matter.stringify(`${body.trim()}\n`, next);
-  fs.writeFileSync(contentFilePath(type, slug), doc, "utf8");
+  atomicWrite(contentFilePath(type, slug), doc);
 }
 
 export function deleteContent(type: ContentType, slug: string): void {
@@ -94,7 +101,7 @@ export function listUploads(): UploadMeta[] {
 
 function writeManifest(records: UploadMeta[]): void {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  fs.writeFileSync(MANIFEST_PATH, JSON.stringify(records, null, 2), "utf8");
+  atomicWrite(MANIFEST_PATH, JSON.stringify(records, null, 2));
 }
 
 export function sanitizeFilename(name: string): string {
@@ -106,11 +113,15 @@ export function sanitizeFilename(name: string): string {
     .replace(/^[.-]+/, "");
 }
 
+export function uniqueUploadName(name: string): string {
+  return `devops-atlas-${randomUUID()}-${name}`;
+}
+
 export function saveUploadedFile(originalName: string, bytes: Uint8Array, preview: string): UploadMeta {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   const name = sanitizeFilename(originalName);
   const isPdf = name.endsWith(".pdf");
-  const prefixed = `devops-atlas-${name.replace(/^(devops-atlas-)?/, "")}`;
+  const prefixed = uniqueUploadName(name);
   fs.writeFileSync(path.join(UPLOAD_DIR, prefixed), bytes);
   const meta: UploadMeta = {
     name: prefixed,
