@@ -1,3 +1,4 @@
+import { boundedBody, BodyLimitError } from "@/lib/bounded-body";
 import { validPdfSignature } from "@/lib/upload-validation";
 import { NextResponse } from "next/server";
 import matter from "gray-matter";
@@ -21,8 +22,12 @@ export async function POST(request: Request) {
   }
   let form: FormData;
   try {
-    form = await request.formData();
-  } catch {
+    const body = await boundedBody(request.body, MAX_PDF + 65536);
+    form = await new Response(body, { headers: { "content-type": request.headers.get("content-type") ?? "" } }).formData();
+  } catch (error) {
+    if (error instanceof BodyLimitError) {
+      return NextResponse.json({ error: "Request too large" }, { status: 413 });
+    }
     return NextResponse.json({ error: "Expected multipart form data" }, { status: 400 });
   }
 
