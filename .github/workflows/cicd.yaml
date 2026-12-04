@@ -103,8 +103,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - run: npm audit --audit-level=high
-        continue-on-error: true
+      - run: npm audit --audit-level=high --json > npm-audit.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: npm-audit-report
+          path: npm-audit.json
 
   docker-build:
     name: Docker Build + Validate
@@ -171,9 +175,8 @@ jobs:
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: 'false'
-          exit-code: '0'
+          exit-code: '1'
           format: table
-        continue-on-error: true
       - name: Trivy JSON report
         if: always()
         uses: aquasecurity/trivy-action@v0.36.0
