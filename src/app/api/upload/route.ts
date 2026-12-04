@@ -1,3 +1,4 @@
+import { validPdfSignature } from "@/lib/upload-validation";
 import { NextResponse } from "next/server";
 import matter from "gray-matter";
 import { slugify } from "@/lib/meta";
@@ -14,6 +15,10 @@ function ext(name: string): string {
 }
 
 export async function POST(request: Request) {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength !== null && Number(declaredLength) > MAX_PDF + 65536) {
+    return NextResponse.json({ error: "Request too large" }, { status: 413 });
+  }
   let form: FormData;
   try {
     form = await request.formData();
@@ -41,6 +46,10 @@ export async function POST(request: Request) {
   }
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+
+  if (extension === "pdf" && !validPdfSignature(bytes)) {
+    return NextResponse.json({ error: "Invalid PDF signature" }, { status: 415 });
+  }
 
   if (extension === "md" || extension === "mdx") {
     const raw = new TextDecoder().decode(bytes);
