@@ -29,6 +29,10 @@ jobs:
           helm lint --strict helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest=sha256:$(printf '%064d' 0)
           helm template devops-atlas helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest=sha256:$(printf '%064d' 0) > rendered.yaml
           test -s rendered.yaml
+          if [ "$TARGET" = prod ]; then
+            grep -q 'kind: NetworkPolicy' rendered.yaml
+            grep -q 'policyTypes: \[Ingress, Egress\]' rendered.yaml
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: helm-${{ matrix.environment }}
