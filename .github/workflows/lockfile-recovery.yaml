@@ -1,0 +1,28 @@
+name: Lockfile recovery
+on:
+  push:
+    branches: [fix/cross-spawn-lockfile]
+    paths: ['.github/workflows/lockfile-recovery.yaml']
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Generate lockfile from npm registry
+        run: |
+          npm install --package-lock-only --ignore-scripts --registry=https://registry.npmjs.org
+          node -e 'const p=require("./package-lock.json").packages; const a=Object.entries(p).filter(([k])=>k.endsWith("/cross-spawn")); if(!a.length || a.some(([,v])=>v.version!=="7.1.0" || !v.integrity)) process.exit(1)'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: regenerated-lockfile
+          path: package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
