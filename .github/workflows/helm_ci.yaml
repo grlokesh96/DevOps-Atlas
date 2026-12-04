@@ -29,6 +29,9 @@ jobs:
           helm lint --strict helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest=sha256:$(printf '%064d' 0)
           helm template devops-atlas helm/devops-atlas -f "helm/devops-atlas/values-$TARGET.yaml" --set-string image.digest=sha256:$(printf '%064d' 0) > rendered.yaml
           test -s rendered.yaml
+          test "$(grep -c 'readOnlyRootFilesystem: true' rendered.yaml)" -eq 2
+          grep -q 'mountPath: /data' rendered.yaml
+          grep -q 'mountPath: /tmp' rendered.yaml
           if [ "$TARGET" = prod ]; then
             grep -q 'kind: NetworkPolicy' rendered.yaml
             grep -q 'policyTypes: \[Ingress, Egress\]' rendered.yaml
