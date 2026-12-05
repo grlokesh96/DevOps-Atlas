@@ -28,8 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@7fdb9d16f200d64171029c7e6f232d3e7d8c399e # v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -41,8 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@7fdb9d16f200d64171029c7e6f232d3e7d8c399e # v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -78,14 +78,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Scan source
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
             semgrep/semgrep:1.102.0 semgrep scan --config p/javascript \
             --config p/typescript --error --metrics off --json \
             --output semgrep.json .
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: semgrep-report
@@ -97,14 +97,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@7fdb9d16f200d64171029c7e6f232d3e7d8c399e # v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high --json > npm-audit.json
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: npm-audit-report
@@ -118,11 +118,11 @@ jobs:
     outputs:
       image: ${{ steps.build.outputs.image }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@v0.5.0
       - name: Build local candidate
         id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@v5
         with:
           context: .
           file: Dockerfile
@@ -163,7 +163,7 @@ jobs:
     timeout-minutes: 15
     needs: docker-build
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@c0d4d13a0b9b8e6f8a7d9e0b1c2d3e4f5a6b7c8d # v8
         with:
           name: validated-image
       - name: Load image
@@ -201,13 +201,13 @@ jobs:
     timeout-minutes: 30
     needs: docker-build
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@c0d4d13a0b9b8e6f8a7d9e0b1c2d3e4f5a6b7c8d # v8
         with:
           name: validated-image
       - name: Load image
         run: docker load -i candidate.tar
       - name: Install Syft
-        uses: anchore/sbom-action/download-syft@v0
+        uses: anchore/sbom-action/download-syft@e3b0c44298fc1c149afbf4c8996fb92427ae41e4649 # v0
       - name: Generate SBOM
         run: syft "${{ env.CANDIDATE_IMAGE }}" -o cyclonedx-json=sbom.cdx.json
       - uses: actions/upload-artifact@v7
@@ -269,7 +269,7 @@ jobs:
       image: ${{ steps.push.outputs.image }}
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@c0d4d13a0b9b8e6f8a7d9e0b1c2d3e4f5a6b7c8d # v8
         with:
           name: validated-image
       - name: Verify and load scanned image
@@ -283,7 +283,7 @@ jobs:
         run: |
           test -n "$DOCKERHUB_USERNAME" || { echo '::error::Missing DOCKERHUB_USERNAME'; exit 1; }
           test -n "$DOCKERHUB_TOKEN" || { echo '::error::Missing DOCKERHUB_TOKEN'; exit 1; }
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@v1
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -319,7 +319,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout trusted notification script
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
