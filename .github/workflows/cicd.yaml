@@ -1,6 +1,10 @@
+###############################################################################
+# CI/CD - DevOps Atlas
+# Flow: lint/test/secrets/sast/dependencies -> docker-build
+#       -> trivy-scan + syft-zap -> publish -> notify
+###############################################################################
 name: CI/CD - DevOps Atlas
 
-description: "CI/CD pipeline for DevOps-Atlas - lint, test, build, scan, and deploy"
 on:
   push:
     branches: [main]
@@ -24,10 +28,15 @@ env:
   TEST_PORT: '8080'
 
 jobs:
+  # ===========================================================================
+  # STAGE 1 - Code quality & security checks
+  # ===========================================================================
   lint:
     name: ESLint
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,6 +50,8 @@ jobs:
     name: Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -54,6 +65,8 @@ jobs:
     name: Gitleaks
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,44 +89,68 @@ jobs:
 
   sast:
     name: Semgrep
-    - name: Scan source
-      run: |
-        docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
-          semgrep/semgrep:1.102.0 semgrep scan --config p/javascript \
-          --config p/typescript --error --metrics off --json \
-          --output semgrep.json .
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      if: always()
-      with:
-        name: semgrep-report
-        path: semgrep.json
-        if-no-files-found: ignore
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan source
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
+            semgrep/semgrep:1.102.0 semgrep scan --config p/javascript \
+            --config p/typescript --error --metrics off --json \
+            --output semgrep.json .
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: semgrep-report
+          path: semgrep.json
+          if-no-files-found: ignore
 
   dependencies:
     name: npm Audit
-    - uses: actions/setup-node@v7
-      with:
-        node-version: ${{ env.NODE_VERSION }}
-      # Cache node modules for faster subsequent runs
-      cache: npm
-    - run: npm ci
-    - run: npm audit --audit-level=high --json > npm-audit.json || true
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      if: always()
-      with:
-        name: npm-audit-report
-        path: npm-audit.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          # Cache node modules for faster subsequent runs
+          cache: npm
+      - run: npm ci
+      - name: npm audit (HIGH+ gate)
+        run: |
+          # Save the JSON report, print a readable summary in the log,
+          # and still fail the job if HIGH/CRITICAL vulnerabilities exist.
+          audit_status=0
+          npm audit --audit-level=high --json > npm-audit.json || audit_status=$?
+          echo "---------- npm audit summary ----------"
+          npm audit --audit-level=high || true
+          exit "$audit_status"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: npm-audit-report
+          path: npm-audit.json
+          if-no-files-found: ignore
 
+  # ===========================================================================
+  # STAGE 2 - Build & validate candidate image
+  # ===========================================================================
   docker-build:
     name: Docker Build + Validate
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [lint, test, secrets, sast, dependencies]
-    outputs:
-      image: ${{ steps.build.outputs.image }}
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v0.5.0
+      - uses: docker/setup-buildx-action@v3
       - name: Build local candidate
         id: build
         uses: docker/build-push-action@v5
@@ -151,13 +188,18 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  # ===========================================================================
+  # STAGE 3 - Image security gates
+  # ===========================================================================
   trivy-scan:
     name: Trivy Vulnerability Scan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: docker-build
+    permissions:
+      contents: read
     steps:
-      - uses: actions/download-artifact@c0d4d13a0b9b8e6f8a7d9e0b1c2d3e4f5a6b7c8d # v8
+      - uses: actions/download-artifact@v4
         with:
           name: validated-image
       - name: Load image
@@ -194,20 +236,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: docker-build
+    permissions:
+      contents: read
     steps:
-      - uses: actions/download-artifact@c0d4d13a0b9b8e6f8a7d9e0b1c2d3e4f5a6b7c8d # v8
+      - uses: actions/download-artifact@v4
         with:
           name: validated-image
       - name: Load image
         run: docker load -i candidate.tar
+
+      # --- SBOM -------------------------------------------------------------
       - name: Install Syft
-        uses: anchore/sbom-action/download-syft@e3b0c44298fc1c149afbf4c8996fb92427ae41e4649 # v0
+        uses: anchore/sbom-action/download-syft@v0
       - name: Generate SBOM
         run: syft "${{ env.CANDIDATE_IMAGE }}" -o cyclonedx-json=sbom.cdx.json
       - uses: actions/upload-artifact@v7
         with:
           name: sbom-report
           path: sbom.cdx.json
+
+      # --- DAST -------------------------------------------------------------
       - name: Start DAST target
         run: |
           docker run -d --name atlas-dast \
@@ -250,6 +298,9 @@ jobs:
         if: always()
         run: docker rm -f atlas-dast || true
 
+  # ===========================================================================
+  # STAGE 4 - Publish (main branch / version tags only)
+  # ===========================================================================
   publish:
     name: Docker Hub Push
     runs-on: ubuntu-latest
@@ -263,7 +314,7 @@ jobs:
       image: ${{ steps.push.outputs.image }}
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/download-artifact@c0d4d13a0b9b8e6f8a7d9e0b1c2d3e4f5a6b7c8d # v8
+      - uses: actions/download-artifact@v4
         with:
           name: validated-image
       - name: Verify and load scanned image
@@ -277,7 +328,7 @@ jobs:
         run: |
           test -n "$DOCKERHUB_USERNAME" || { echo '::error::Missing DOCKERHUB_USERNAME'; exit 1; }
           test -n "$DOCKERHUB_TOKEN" || { echo '::error::Missing DOCKERHUB_TOKEN'; exit 1; }
-      - uses: docker/login-action@v1
+      - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -303,6 +354,9 @@ jobs:
           echo "image=$image:$tag" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
+  # ===========================================================================
+  # STAGE 5 - Notification (always runs)
+  # ===========================================================================
   notify:
     name: Slack CI/CD Notification
     runs-on: ubuntu-latest
@@ -313,7 +367,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout trusted notification script
-        uses: actions/checkout@v7 # v7
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
