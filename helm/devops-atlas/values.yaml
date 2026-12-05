@@ -30,7 +30,7 @@ pdb:
   enabled: false
   minAvailable: 1
 networkPolicy:
-  enabled: false
+  enabled: true
   ingressNamespace: ingress-nginx
 serviceAccount:
   annotations: {}
