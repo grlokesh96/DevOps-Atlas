@@ -1,6 +1,6 @@
 name: CI/CD - DevOps Atlas
 
-description: "Continuous Integration and Continuous Deployment pipeline for DevOps-Atlas"
+description: "CI/CD pipeline for DevOps-Atlas - lint, test, build, scan, and deploy"
 on:
   push:
     branches: [main]
