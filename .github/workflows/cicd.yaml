@@ -75,12 +75,12 @@ jobs:
 
   sast:
     name: Semgrep
-      - name: Scan source
-        run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
-            semgrep/semgrep:1.102.0 semgrep scan --config p/javascript \
-            --config p/typescript --error --metrics off --json \
-            --output semgrep.json .
+    - name: Scan source
+      run: |
+        docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
+          semgrep/semgrep:1.102.0 semgrep scan --config p/javascript \
+          --config p/typescript --error --metrics off --json \
+          --output semgrep.json .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -90,17 +90,17 @@ jobs:
 
   dependencies:
     name: npm Audit
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: npm ci
-      - run: npm audit --audit-level=high --json > npm-audit.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: npm-audit-report
-          path: npm-audit.json
+    - uses: actions/setup-node@v7
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+      cache: npm
+    - run: npm ci
+    - run: npm audit --audit-level=high --json > npm-audit.json
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      if: always()
+      with:
+        name: npm-audit-report
+        path: npm-audit.json
 
   docker-build:
     name: Docker Build + Validate
