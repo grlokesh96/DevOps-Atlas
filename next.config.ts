@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import middleware from "./src/middleware";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -14,7 +13,6 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     ] }];
   },
-  ...middleware,
 };
 
 export default nextConfig;
