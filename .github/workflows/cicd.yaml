@@ -93,6 +93,7 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
+      # Cache node modules for faster subsequent runs
       cache: npm
     - run: npm ci
     - run: npm audit --audit-level=high --json > npm-audit.json
